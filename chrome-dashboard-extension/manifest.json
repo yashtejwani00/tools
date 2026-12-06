@@ -1,8 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Chrome Dashboard",
-  "version": "1.1",
-  "description": "A techy homepage with real Chrome integration",
+  "name": "New Tab Dashboard for Jira",
+  "version": "1.2.0",
+  "description": "A fast new tab page: your bookmarks, your assigned Jira issues and custom shortcuts. Everything stays in your browser.",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": [
     "bookmarks",
     "favicon",
@@ -10,11 +17,8 @@
     "storage",
     "tabs"
   ],
-  "host_permissions": [
-    "https://zineone.atlassian.net/*"
-  ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://*.atlassian.net/*"
   ],
   "chrome_url_overrides": {
     "newtab": "newtab.html"

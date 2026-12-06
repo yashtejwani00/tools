@@ -7,10 +7,11 @@ const context = { document: { addEventListener() {} }, chrome: {}, console };
 vm.runInNewContext(fs.readFileSync(`${__dirname}/script.js`, 'utf8'), context);
 const { parseTicketKey, toUrl, parseJiraViews, timeAgo } = context;
 
-assert.strictEqual(parseTicketKey('123'), 'ZMOB-123');
-assert.strictEqual(parseTicketKey('abc-45'), 'ABC-45');
-assert.strictEqual(parseTicketKey('login bug'), null);
-assert.strictEqual(parseTicketKey('-45'), null);
+assert.strictEqual(parseTicketKey('123', 'ZMOB'), 'ZMOB-123');
+assert.strictEqual(parseTicketKey('123', ''), null);
+assert.strictEqual(parseTicketKey('abc-45', ''), 'ABC-45');
+assert.strictEqual(parseTicketKey('login bug', ''), null);
+assert.strictEqual(parseTicketKey('-45', ''), null);
 
 assert.strictEqual(toUrl('github.com/foo'), 'https://github.com/foo');
 assert.strictEqual(toUrl('localhost:3000/x'), 'http://localhost:3000/x');

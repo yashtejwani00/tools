@@ -876,16 +876,15 @@ async function loadCustomButtons() {
 
 // Jira defaults, used until the user saves settings from the Jira settings modal
 const JIRA_DEFAULTS = {
-    baseUrl: 'https://zineone.atlassian.net',
+    baseUrl: '',
+    // Project key for bare ticket numbers typed into search (e.g. "ABC"); optional
+    ticketPrefix: '',
     email: '',
     apiToken: '',
     // One view per line, "Name | JQL"
     jql: 'Mine | assignee = currentUser() AND statusCategory != done ORDER BY updated DESC',
     maxResults: 50
 };
-
-// Project used when a bare number is typed into search
-const JIRA_DEFAULT_PROJECT = 'ZMOB';
 
 // Placeholder credentials written to storage by earlier versions - treated as "not set"
 const JIRA_PLACEHOLDERS = ['EMAIL_HERE', 'API_TOKEN_HERE', 'YOUR_API_TOKEN_HERE'];
@@ -947,9 +946,9 @@ function normalizeJiraBaseUrl(value) {
         const url = new URL(input);
         // Basic auth sends the token with every request, so require TLS
         if (url.protocol !== 'https:') return null;
-        // Jira Cloud's API lives at the site root; self-hosted Jira may use a context path
-        if (url.hostname.endsWith('.atlassian.net')) return url.origin;
-        return url.origin + url.pathname.replace(/\/+$/, '');
+        // Jira Cloud only (email + API token); its API lives at the site root
+        if (!url.hostname.endsWith('.atlassian.net')) return null;
+        return url.origin;
     } catch (_) {
         return null;
     }
@@ -1324,6 +1323,10 @@ function openJiraIssue(issueKey) {
     if (!issueKey) return;
 
     const baseUrl = (jiraConfig || JIRA_DEFAULTS).baseUrl;
+    if (!baseUrl) {
+        openJiraSettingsModal();
+        return;
+    }
     chrome.tabs.create({ url: `${baseUrl}/browse/${encodeURIComponent(issueKey)}` });
     markJiraSeen(issueKey);
 }
@@ -1414,6 +1417,7 @@ async function applyTransition(issue, transition, menu, option) {
 function getJiraSettingsInputs() {
     const inputs = {
         baseUrl: document.getElementById('jiraBaseUrl'),
+        ticketPrefix: document.getElementById('jiraTicketPrefix'),
         email: document.getElementById('jiraEmail'),
         apiToken: document.getElementById('jiraApiToken'),
         jql: document.getElementById('jiraJql'),
@@ -1431,6 +1435,7 @@ function openJiraSettingsModal() {
     const config = jiraConfig || JIRA_DEFAULTS;
 
     inputs.baseUrl.value = config.baseUrl || '';
+    inputs.ticketPrefix.value = config.ticketPrefix || '';
     inputs.email.value = config.email || '';
     inputs.jql.value = config.jql || JIRA_DEFAULTS.jql;
     inputs.maxResults.value = config.maxResults || JIRA_DEFAULTS.maxResults;
@@ -1473,7 +1478,7 @@ async function saveJiraSettings() {
     // part of the click (chrome.permissions.request requires a user gesture)
     const baseUrl = normalizeJiraBaseUrl(inputs.baseUrl.value);
     if (!baseUrl) {
-        showFormError('jiraSettingsModal', 'Enter a valid https:// Jira URL, e.g. https://your-domain.atlassian.net', inputs.baseUrl);
+        showFormError('jiraSettingsModal', 'Enter your Jira Cloud URL, e.g. https://your-domain.atlassian.net', inputs.baseUrl);
         return;
     }
 
@@ -1490,6 +1495,12 @@ async function saveJiraSettings() {
     const apiToken = inputs.apiToken.value.trim() || (canKeepToken ? jiraConfig.apiToken : '');
     if (!apiToken) {
         showFormError('jiraSettingsModal', 'Enter your Jira API token.', inputs.apiToken);
+        return;
+    }
+
+    const ticketPrefix = inputs.ticketPrefix.value.trim().replace(/-+$/, '').toUpperCase();
+    if (ticketPrefix && !/^[A-Z][A-Z0-9_]*$/.test(ticketPrefix)) {
+        showFormError('jiraSettingsModal', 'Project key can only contain letters, numbers and underscores, e.g. ABC.', inputs.ticketPrefix);
         return;
     }
 
@@ -1520,7 +1531,7 @@ async function saveJiraSettings() {
         return;
     }
 
-    const newConfig = { baseUrl, email, apiToken, jql, maxResults };
+    const newConfig = { baseUrl, ticketPrefix, email, apiToken, jql, maxResults };
 
     try {
         await chrome.storage.local.set({ jiraConfig: newConfig });
@@ -2076,9 +2087,9 @@ function setupSearch() {
     });
 }
 
-// Ticket key for a query: "123" means the default project, "ABC-45" any project
-function parseTicketKey(query) {
-    if (/^\d+$/.test(query)) return `${JIRA_DEFAULT_PROJECT}-${query}`;
+// Ticket key for a query: "123" means the configured project (if any), "ABC-45" any project
+function parseTicketKey(query, project = jiraConfig && jiraConfig.ticketPrefix) {
+    if (/^\d+$/.test(query)) return project ? `${project}-${query}` : null;
     return /^[a-z][a-z0-9_]*-\d+$/i.test(query) ? query.toUpperCase() : null;
 }
 
@@ -2096,7 +2107,7 @@ async function buildSearchResults(query) {
     const jiraUrl = (jiraConfig || JIRA_DEFAULTS).baseUrl;
     const results = [];
 
-    const ticketKey = parseTicketKey(query);
+    const ticketKey = jiraUrl && parseTicketKey(query);
     if (ticketKey) {
         const known = jiraData.find(issue => issue.key === ticketKey);
         results.push({

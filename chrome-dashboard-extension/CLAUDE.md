@@ -12,7 +12,7 @@ This is a Chrome browser extension (Manifest V3) that replaces the default new t
 
 - **manifest.json** - Chrome extension configuration (Manifest V3)
   - Overrides the new tab page with `newtab.html`
-  - Requires permissions: `bookmarks`, `favicon` (Chrome's local favicon cache for tile icons), `sessions`, `storage`, `tabs`
+  - Requires permissions: `bookmarks`, `favicon` (Chrome's local favicon cache for tile icons), `sessions`, `storage`, `tabs`; optional host permission `https://*.atlassian.net/*` (Jira Cloud only)
 
 - **newtab.html** - Main dashboard interface
   - Single-page application with embedded modals
@@ -52,7 +52,7 @@ This is a Chrome browser extension (Manifest V3) that replaces the default new t
    - Pencil opens the same modal in edit mode (`openCustomButtonModal(button)`), with Delete + Undo toast; drag to reorder
 
 4. **Search palette** - Main search input at top; `/` focuses it from anywhere on the page
-   - `buildSearchResults()` order: ticket key (`parseTicketKey`: bare number → `JIRA_DEFAULT_PROJECT`, or any `ABC-123`), URL (`toUrl`), open tabs, loaded Jira issues, bookmarks, shortcuts, Google search
+   - `buildSearchResults()` order: ticket key (`parseTicketKey`: bare number → the project key from Jira settings (`ticketPrefix`, none by default), or any `ABC-123`), URL (`toUrl`), open tabs, loaded Jira issues, bookmarks, shortcuts, Google search
    - Choosing a tab switches to it and closes the blank new tab, like Chrome's "Switch to this tab"
 
 5. **Recently closed** - `chrome.sessions.getRecentlyClosed`, refreshed on `sessions.onChanged`; click restores the tab or window. Blank new tabs are filtered out (`isNewTabUrl`)
@@ -139,3 +139,7 @@ All colors, radii, fonts and z-index values are tokens in the `:root` block at t
 ### Previewing without loading the extension
 
 The page runs in a plain browser tab if a stub defining `window.chrome` (runtime, storage, bookmarks, tabs, windows, sessions, permissions) and a fake `fetch` for `/rest/api/3/` is loaded before script.js. Favicons 404 there, since `/_favicon/` only exists inside Chrome.
+
+## Publishing (Chrome Web Store)
+
+Package with `zip -r ../chrome-dashboard-extension.zip manifest.json newtab.html script.js styles.css icon.svg icons` (excludes CLAUDE.md, PRIVACY.md, selftest.js and store/). Listing text, permission justifications and screenshots are in `store/`; the privacy policy is `PRIVACY.md`. Jira is Cloud-only (`*.atlassian.net`, email + API token). Bump `version` in manifest.json for every upload.
